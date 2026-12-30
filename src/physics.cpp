@@ -69,6 +69,15 @@ void clearWords(std::vector<Word>& words)
 
 void applyPhysicsToAllText(Editor& editor, b2WorldId world, std::vector<Word>& words, const Font& font)
 {
+    if (!editor.filePath.empty())
+    {
+        editor.physicsRestoreSnapshot = {
+            editor.text, editor.cursor, editor.selectionAnchor, words.size()
+        };
+        editor.physicsRestoreScroll = editor.scroll;
+        editor.hasPhysicsRestoreSnapshot = true;
+    }
+
     std::vector<std::string> lines = splitLines(editor.text);
 
     for (int i = 0; i < (int)lines.size(); i++) {
@@ -126,6 +135,19 @@ void syncWordGeometry(std::vector<Word>& words, const Editor& editor,
 
 void convertPhysicsToText(Editor& editor, std::vector<Word>& words)
 {
+    if (!editor.filePath.empty() && editor.hasPhysicsRestoreSnapshot)
+    {
+        clearWords(words);
+        editor.text = editor.physicsRestoreSnapshot.text;
+        editor.cursor = editor.physicsRestoreSnapshot.cursor;
+        editor.selectionAnchor = editor.physicsRestoreSnapshot.selectionAnchor;
+        editor.scroll = editor.physicsRestoreScroll;
+        editor.hasPhysicsRestoreSnapshot = false;
+        editor.undoHistory.clear();
+        editor.redoHistory.clear();
+        return;
+    }
+
     if (words.empty()) return;
 
     struct PlacedWord

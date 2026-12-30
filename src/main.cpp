@@ -5,16 +5,42 @@
 #include "rendering.hpp"
 #include "font_manager.hpp"
 #include "shell_terminal.hpp"
+#include "file_io.hpp"
 
 #include "raylib.h"
 #include "box2d/box2d.h"
 #include <algorithm>
 #include <cmath>
+#include <iostream>
 
-int main()
+int main(int argc, char* argv[])
 {
+    if (argc > 2)
+    {
+        std::cerr << "Usage: LooseLetters [file]\n";
+        return 2;
+    }
+
+    std::string filePath;
+    std::string initialText;
+    if (argc == 2)
+    {
+        filePath = argv[1];
+        std::string error;
+        if (!openOrCreateFile(filePath, initialText, error))
+        {
+            std::cerr << "LooseLetters: " << error << '\n';
+            return 1;
+        }
+    }
+
     SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI);
     InitWindow(1440, 900, "Loose Letters");
+    if (!filePath.empty())
+    {
+        std::string title = "Loose Letters - " + filePath;
+        SetWindowTitle(title.c_str());
+    }
     SetWindowMinSize(800, 600);
     SetTargetFPS(60);
 
@@ -38,6 +64,9 @@ int main()
     shellLoadFont(shell, getExeDir() + "/fonts/terminal/LiberationMono-Regular.ttf");
 
     Editor editor;
+    editor.filePath = filePath;
+    editor.text = initialText;
+    editor.cursor = static_cast<int>(editor.text.size());
     Search search;
 
     float gravityX = 0;
@@ -218,6 +247,16 @@ int main()
                 handleEditor(editor, search, font, world, words, physicsEnabled);
         }
 
+        if (!editor.filePath.empty() && ctrl && IsKeyPressed(KEY_S))
+        {
+            std::string error;
+            const std::string& contents =
+                physicsEnabled && editor.hasPhysicsRestoreSnapshot
+                    ? editor.physicsRestoreSnapshot.text : editor.text;
+            if (!saveFile(editor.filePath, contents, error))
+                TraceLog(LOG_ERROR, "%s", error.c_str());
+        }
+
         if (!panelOpen && ctrl && IsKeyPressed(KEY_F))
             toggleSearch();
 
@@ -363,6 +402,15 @@ int main()
     if (b2Body_IsValid(rightWall)) b2DestroyBody(rightWall);
 
     b2DestroyWorld(world);
+    if (!editor.filePath.empty())
+    {
+        std::string error;
+        const std::string& contents =
+            physicsEnabled && editor.hasPhysicsRestoreSnapshot
+                ? editor.physicsRestoreSnapshot.text : editor.text;
+        if (!saveFile(editor.filePath, contents, error))
+            TraceLog(LOG_ERROR, "%s", error.c_str());
+    }
     shellStop(shell);
     shellUnloadFont(shell);
     if (uiFontOwned) UnloadFont(uiFont);

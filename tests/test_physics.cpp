@@ -81,6 +81,34 @@ TEST_CASE(physicsToTextOrderX)
     b2DestroyWorld(world);
 }
 
+TEST_CASE(physicsRoundTripPreservesOpenedSource)
+{
+    b2WorldDef worldDef = b2DefaultWorldDef();
+    b2WorldId world = b2CreateWorld(&worldDef);
+    const b2BodyId body = createStaticBodyAt(world, 1.0f, 1.0f);
+    std::vector<Word> words = {
+        { "int", body, b2_nullShapeId },
+    };
+
+    Editor editor;
+    editor.filePath = "src/main.cpp";
+    editor.text.clear();
+    editor.physicsRestoreSnapshot = { "int main() {\n    return 0;\n}\n", 12, 4, 1 };
+    editor.physicsRestoreScroll = 48.0f;
+    editor.hasPhysicsRestoreSnapshot = true;
+
+    convertPhysicsToText(editor, words);
+
+    CHECK_EQ(editor.text, std::string("int main() {\n    return 0;\n}\n"));
+    CHECK_EQ(editor.cursor, 12);
+    CHECK_EQ(editor.selectionAnchor, 4);
+    CHECK_EQ(editor.scroll, 48.0f);
+    CHECK(!editor.hasPhysicsRestoreSnapshot);
+    CHECK(words.empty());
+    CHECK(!b2Body_IsValid(body));
+    b2DestroyWorld(world);
+}
+
 TEST_CASE(physicsNoWords)
 {
     std::vector<Word> words;

@@ -71,6 +71,20 @@ TEST_CASE(linesCache)
     CHECK_EQ(editor.lines(), (std::vector<std::string>{ "three" }));
 }
 
+TEST_CASE(completionUsesWordsFromDocument)
+{
+    Editor editor;
+    editor.text = "print(value)\nprivate\npri";
+    editor.cursor = (int)editor.text.size();
+    CHECK_EQ(completionFor(editor), "print");
+    CHECK_EQ(completionOptionsFor(editor),
+             (std::vector<std::string>{ "print", "private" }));
+
+    editor.text = "print(value)\nprism";
+    editor.cursor = (int)editor.text.size();
+    CHECK(completionFor(editor).empty());
+}
+
 TEST_CASE(searchAll)
 {
     Editor editor;

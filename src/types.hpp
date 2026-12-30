@@ -69,10 +69,15 @@ struct Word
 struct Editor
 {
     std::string text;
+    std::string filePath;
     int cursor = 0;
+    int completionSelection = 0;
     int selectionAnchor = -1;
     bool mouseSelecting = false;
     float scroll = 0;
+    TextSnapshot physicsRestoreSnapshot;
+    float physicsRestoreScroll = 0;
+    bool hasPhysicsRestoreSnapshot = false;
     float fontSize = Constants::FONT_SIZE_DEFAULT;
     float backspaceRepeatTimer = 0.0f;
     float deleteRepeatTimer = 0.0f;

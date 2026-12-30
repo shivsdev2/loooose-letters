@@ -3,10 +3,12 @@ add_executable(LooseLettersTests
     test_utils.cpp
     test_editor.cpp
     test_physics.cpp
+    test_file_io.cpp
     test_shell_terminal.cpp
     ${CMAKE_SOURCE_DIR}/src/utils.cpp
     ${CMAKE_SOURCE_DIR}/src/editor.cpp
     ${CMAKE_SOURCE_DIR}/src/physics.cpp
+    ${CMAKE_SOURCE_DIR}/src/file_io.cpp
     ${CMAKE_SOURCE_DIR}/src/shell_terminal.cpp
 )
 

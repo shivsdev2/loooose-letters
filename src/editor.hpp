@@ -14,3 +14,5 @@ void handleSearch(Search& search, Editor& editor, std::vector<Word>& words);
 void updateSearch(Search& search, Editor& editor, std::vector<Word>& words);
 
 std::vector<std::string> splitLines(const std::string& text);
+std::string completionFor(const Editor& editor);
+std::vector<std::string> completionOptionsFor(const Editor& editor);

@@ -68,6 +68,7 @@ add_executable(LooseLetters
     src/utils.cpp
     src/physics.cpp
     src/editor.cpp
+    src/file_io.cpp
     src/rendering.cpp
     src/font_manager.cpp
     src/shell_terminal.cpp
