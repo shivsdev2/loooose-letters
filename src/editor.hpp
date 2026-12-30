@@ -16,3 +16,6 @@ void updateSearch(Search& search, Editor& editor, std::vector<Word>& words);
 std::vector<std::string> splitLines(const std::string& text);
 std::string completionFor(const Editor& editor);
 std::vector<std::string> completionOptionsFor(const Editor& editor);
+void applyCompletion(Editor& editor, const std::vector<std::string>& completions);
+void indentEditor(Editor& editor);
+void insertNewLineIndent(Editor& editor);

@@ -66,7 +66,7 @@ int main(int argc, char* argv[])
     Editor editor;
     editor.filePath = filePath;
     editor.text = initialText;
-    editor.cursor = static_cast<int>(editor.text.size());
+    editor.cursor = (int)editor.text.size();
     Search search;
 
     float gravityX = 0;
@@ -249,6 +249,7 @@ int main(int argc, char* argv[])
 
         if (!editor.filePath.empty() && ctrl && IsKeyPressed(KEY_S))
         {
+            // save the text from before physics grabbed it
             std::string error;
             const std::string& contents =
                 physicsEnabled && editor.hasPhysicsRestoreSnapshot

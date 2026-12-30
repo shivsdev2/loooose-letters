@@ -7,64 +7,59 @@
 
 namespace
 {
-enum class SyntaxLanguage
+enum SyntaxLang
 {
-    PlainText,
-    CStyle,
-    Python,
-    HashComments,
-    Json
+    LANG_PLAIN,
+    LANG_C,
+    LANG_PYTHON,
+    LANG_HASH,
+    LANG_JSON
 };
 
-SyntaxLanguage languageForPath(const std::string& path)
+SyntaxLang langForFile(const std::string& path)
 {
     std::size_t dot = path.find_last_of('.');
-    std::size_t separator = path.find_last_of("/\\");
-    if (dot == std::string::npos ||
-        (separator != std::string::npos && dot < separator))
-        return SyntaxLanguage::PlainText;
+    std::size_t sep = path.find_last_of("/\\");
+    if (dot == std::string::npos || (sep != std::string::npos && dot < sep))
+        return LANG_PLAIN;
 
-    std::string extension = path.substr(dot);
-    std::transform(extension.begin(), extension.end(), extension.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::string ext = path.substr(dot);
+    for (char& c : ext) c = (char)std::tolower((unsigned char)c);
 
-    if (extension == ".c" || extension == ".h" || extension == ".cc" ||
-        extension == ".cpp" || extension == ".cxx" || extension == ".hpp" ||
-        extension == ".hh" || extension == ".hxx" || extension == ".js" ||
-        extension == ".jsx" || extension == ".ts" || extension == ".tsx" ||
-        extension == ".java" || extension == ".cs" || extension == ".go" ||
-        extension == ".rs")
-        return SyntaxLanguage::CStyle;
-    if (extension == ".py" || extension == ".pyw")
-        return SyntaxLanguage::Python;
-    if (extension == ".sh" || extension == ".bash" || extension == ".yaml" ||
-        extension == ".yml" || extension == ".toml")
-        return SyntaxLanguage::HashComments;
-    if (extension == ".json" || extension == ".jsonc")
-        return SyntaxLanguage::Json;
-    return SyntaxLanguage::PlainText;
+    if (ext == ".c" || ext == ".h" || ext == ".cc" ||
+        ext == ".cpp" || ext == ".cxx" || ext == ".hpp" ||
+        ext == ".hh" || ext == ".hxx" || ext == ".js" ||
+        ext == ".jsx" || ext == ".ts" || ext == ".tsx" ||
+        ext == ".java" || ext == ".cs" || ext == ".go" ||
+        ext == ".rs")
+        return LANG_C;
+    if (ext == ".py" || ext == ".pyw") return LANG_PYTHON;
+    if (ext == ".sh" || ext == ".bash" || ext == ".yaml" ||
+        ext == ".yml" || ext == ".toml")
+        return LANG_HASH;
+    if (ext == ".json" || ext == ".jsonc") return LANG_JSON;
+    return LANG_PLAIN;
 }
 
-bool isCodeIdentifier(char c)
+bool isWordChar(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
            (c >= '0' && c <= '9') || c == '_';
 }
 
-bool beginsSyntaxToken(const std::string& line, std::size_t i)
+bool startsToken(const std::string& line, int i)
 {
     char c = line[i];
-    return isCodeIdentifier(c) || c == '"' || c == '\'' ||
+    return isWordChar(c) || c == '"' || c == '\'' ||
            line.compare(i, 2, "//") == 0 || line.compare(i, 2, "/*") == 0 ||
-           (c == '#' && line.find_first_not_of(" \t") == i);
+           (c == '#' && (int)line.find_first_not_of(" \t") == i);
 }
 
-bool isKeyword(const std::string& word, SyntaxLanguage language)
+bool isKeyword(const std::string& word, SyntaxLang lang)
 {
-    if (language == SyntaxLanguage::Json)
+    if (lang == LANG_JSON)
         return word == "true" || word == "false" || word == "null";
-    if (language == SyntaxLanguage::HashComments)
-        return false;
+    if (lang == LANG_HASH) return false;
 
     static const char* cKeywords[] = {
         "alignas", "auto", "bool", "break", "case", "catch", "char", "class",
@@ -83,24 +78,28 @@ bool isKeyword(const std::string& word, SyntaxLanguage language)
         "nonlocal", "not", "or", "pass", "raise", "return", "True", "try",
         "while", "with", "yield"
     };
-    const char* const* keywords = language == SyntaxLanguage::Python
-        ? pythonKeywords : cKeywords;
-    std::size_t count = language == SyntaxLanguage::Python
-        ? sizeof(pythonKeywords) / sizeof(pythonKeywords[0])
-        : sizeof(cKeywords) / sizeof(cKeywords[0]);
-    for (std::size_t i = 0; i < count; i++)
-        if (word == keywords[i]) return true;
+    if (lang == LANG_PYTHON)
+    {
+        for (const char* kw : pythonKeywords)
+            if (word == kw) return true;
+    }
+    else
+    {
+        for (const char* kw : cKeywords)
+            if (word == kw) return true;
+    }
     return false;
 }
 
-void advanceBlockCommentState(const std::string& line, bool& inBlockComment)
+// carry the block comment state over a line we dont draw
+void skipBlockComment(const std::string& line, bool& inBlockComment)
 {
-    for (std::size_t i = 0; i < line.size();)
+    for (int i = 0; i < (int)line.size();)
     {
         if (inBlockComment)
         {
-            std::size_t end = line.find("*/", i);
-            if (end == std::string::npos) return;
+            int end = (int)line.find("*/", i);
+            if (end < 0) return;
             i = end + 2;
             inBlockComment = false;
         }
@@ -113,22 +112,22 @@ void advanceBlockCommentState(const std::string& line, bool& inBlockComment)
         }
         else if (line[i] == '"' || line[i] == '\'')
         {
+            // skip the whole string so // inside it is ignored
             char quote = line[i++];
-            while (i < line.size())
+            while (i < (int)line.size())
             {
-                if (line[i] == '\\' && i + 1 < line.size())
+                if (line[i] == '\\' && i + 1 < (int)line.size())
                     i += 2;
                 else if (line[i++] == quote)
                     break;
             }
         }
-        else
-            i++;
+        else i++;
     }
 }
 
-void drawSyntaxLine(const Font& font, const std::string& line, float x, float y,
-                    float fontSize, SyntaxLanguage language, bool& inBlockComment)
+void drawCodeLine(const Font& font, const std::string& line, float x, float y,
+                  float fontSize, SyntaxLang lang, bool& inBlockComment)
 {
     const Color normal{220, 222, 230, 255};
     const Color keyword{120, 180, 255, 255};
@@ -138,61 +137,53 @@ void drawSyntaxLine(const Font& font, const std::string& line, float x, float y,
     const Color comment{125, 145, 135, 255};
     const Color preprocessor{235, 155, 195, 255};
 
-    if (language == SyntaxLanguage::PlainText)
+    if (lang == LANG_PLAIN)
     {
         DrawTextEx(font, line.c_str(), {x, y}, fontSize, 1, normal);
         return;
     }
 
-    std::size_t i = 0;
-    while (i < line.size())
+    int i = 0;
+    while (i < (int)line.size())
     {
-        std::size_t start = i;
+        int start = i;
         Color color = normal;
 
         if (inBlockComment)
         {
-            std::size_t end = line.find("*/", i);
+            int end = (int)line.find("*/", i);
             color = comment;
-            if (end == std::string::npos)
-                i = line.size();
-            else
-            {
-                i = end + 2;
-                inBlockComment = false;
-            }
+            if (end < 0) i = (int)line.size();
+            else { i = end + 2; inBlockComment = false; }
         }
-        else if (language == SyntaxLanguage::CStyle &&
-                 line.compare(i, 2, "//") == 0)
+        else if (lang == LANG_C && line.compare(i, 2, "//") == 0)
         {
             color = comment;
-            i = line.size();
+            i = (int)line.size();
         }
-        else if (language == SyntaxLanguage::CStyle &&
-                 line.compare(i, 2, "/*") == 0)
+        else if (lang == LANG_C && line.compare(i, 2, "/*") == 0)
         {
             color = comment;
-            std::size_t end = line.find("*/", i + 2);
-            if (end == std::string::npos)
+            int end = (int)line.find("*/", i + 2);
+            if (end < 0)
             {
-                i = line.size();
+                i = (int)line.size();
                 inBlockComment = true;
             }
             else i = end + 2;
         }
-        else if ((language == SyntaxLanguage::Python ||
-                  language == SyntaxLanguage::HashComments) && line[i] == '#')
+        else if ((lang == LANG_PYTHON || lang == LANG_HASH) && line[i] == '#')
         {
             color = comment;
-            i = line.size();
+            i = (int)line.size();
         }
         else if (line[i] == '"' || line[i] == '\'')
         {
             color = string;
             char quote = line[i++];
-            while (i < line.size())
+            while (i < (int)line.size())
             {
-                if (line[i] == '\\' && i + 1 < line.size())
+                if (line[i] == '\\' && i + 1 < (int)line.size())
                     i += 2;
                 else if (line[i++] == quote)
                     break;
@@ -201,34 +192,35 @@ void drawSyntaxLine(const Font& font, const std::string& line, float x, float y,
         else if (line[i] >= '0' && line[i] <= '9')
         {
             color = number;
-            while (i < line.size() &&
-                   (isCodeIdentifier(line[i]) || line[i] == '.'))
+            while (i < (int)line.size() &&
+                   (isWordChar(line[i]) || line[i] == '.'))
                 i++;
         }
         else if ((line[i] >= 'a' && line[i] <= 'z') ||
                  (line[i] >= 'A' && line[i] <= 'Z') || line[i] == '_')
         {
-            while (i < line.size() && isCodeIdentifier(line[i])) i++;
+            while (i < (int)line.size() && isWordChar(line[i])) i++;
             std::string word = line.substr(start, i - start);
-            if (isKeyword(word, language))
+            if (isKeyword(word, lang))
                 color = keyword;
             else
             {
-                std::size_t next = i;
-                while (next < line.size() && (line[next] == ' ' || line[next] == '\t')) next++;
-                if (next < line.size() && line[next] == '(') color = function;
+                // looks like a call if the next non space char is (
+                int next = i;
+                while (next < (int)line.size() && (line[next] == ' ' || line[next] == '\t')) next++;
+                if (next < (int)line.size() && line[next] == '(') color = function;
             }
         }
-        else if (language == SyntaxLanguage::CStyle && line[i] == '#' &&
-                 line.find_first_not_of(" \t") == i)
+        else if (lang == LANG_C && line[i] == '#' &&
+                 (int)line.find_first_not_of(" \t") == i)
         {
             color = preprocessor;
-            i = line.size();
+            i = (int)line.size();
         }
         else
         {
             i++;
-            while (i < line.size() && !beginsSyntaxToken(line, i)) i++;
+            while (i < (int)line.size() && !startsToken(line, i)) i++;
         }
 
         std::string chunk = line.substr(start, i - start);
@@ -275,7 +267,7 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
     int selFrom = std::min(editor.selectionAnchor, editor.cursor);
     int selTo = std::max(editor.selectionAnchor, editor.cursor);
     bool inBlockComment = false;
-    SyntaxLanguage language = languageForPath(editor.filePath);
+    SyntaxLang lang = langForFile(editor.filePath);
 
     DrawLine(Constants::TEXT_LEFT - Constants::LINE_NUMBER_MARGIN, top,
              Constants::TEXT_LEFT - Constants::LINE_NUMBER_MARGIN, bottomLimit,
@@ -288,8 +280,8 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
         if (y + editor.fontSize < 0 || y > screenHeight ||
             y + editor.fontSize > bottomLimit + 1.0f)
         {
-            if (language == SyntaxLanguage::CStyle)
-                advanceBlockCommentState(lines[i], inBlockComment);
+            if (lang == LANG_C)
+                skipBlockComment(lines[i], inBlockComment);
             docStart += (int)lines[i].size() + 1;
             continue;
         }
@@ -350,8 +342,8 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
         }
 
         if (!lines[i].empty())
-            drawSyntaxLine(font, lines[i], Constants::TEXT_LEFT, y, editor.fontSize,
-                           language, inBlockComment);
+            drawCodeLine(font, lines[i], Constants::TEXT_LEFT, y, editor.fontSize,
+                         lang, inBlockComment);
         docStart += (int)lines[i].size() + 1;
     }
 
@@ -366,6 +358,7 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
             DrawLineEx({x, y}, {x, y + editor.fontSize}, 2, Color{175, 205, 245, 255});
     }
 
+    // small word list under the cursor
     if (!hasSelection)
     {
         std::vector<std::string> completions = completionOptionsFor(editor);

@@ -142,3 +142,148 @@ TEST_CASE(searchWordsIgnoreCase)
     CHECK(search.matches.empty());
     CHECK_EQ(search.wordMatches, (std::vector<int>{ 0 }));
 }
+
+TEST_CASE(completionInMiddleOfWordIsEmpty)
+{
+    Editor editor;
+    editor.text = "print\npri";
+    editor.cursor = 2; // inside print
+    CHECK(completionOptionsFor(editor).empty());
+
+    editor.cursor = 6; // at the start of the second line
+    CHECK(completionOptionsFor(editor).empty());
+
+    editor.cursor = (int)editor.text.size();
+    CHECK_EQ(completionOptionsFor(editor),
+             (std::vector<std::string>{ "print" }));
+}
+
+TEST_CASE(completionDeduplicatesWords)
+{
+    Editor editor;
+    editor.text = "total total\ntot";
+    editor.cursor = (int)editor.text.size();
+    CHECK_EQ(completionOptionsFor(editor),
+             (std::vector<std::string>{ "total" }));
+}
+
+TEST_CASE(completionStopsAtTwentyWords)
+{
+    Editor editor;
+    for (int i = 0; i < 25; i++)
+        editor.text += "word" + std::to_string(i) + " ";
+    editor.text += "wor";
+    editor.cursor = (int)editor.text.size();
+
+    std::vector<std::string> options = completionOptionsFor(editor);
+    CHECK_EQ(options.size(), std::size_t(20));
+    CHECK_EQ(options.front(), std::string("word0"));
+}
+
+TEST_CASE(applyCompletionUsesSelection)
+{
+    Editor editor;
+    editor.text = "al";
+    editor.cursor = 2;
+    editor.completionSelection = 1;
+    applyCompletion(editor, { "alpha", "alpine" });
+
+    CHECK_EQ(editor.text, std::string("alpine"));
+    CHECK_EQ(editor.cursor, 6);
+    CHECK_EQ(editor.selectionAnchor, -1);
+    CHECK_EQ(editor.completionSelection, 0);
+}
+
+TEST_CASE(applyCompletionIgnoresEmptyList)
+{
+    Editor editor;
+    editor.text = "hello";
+    editor.cursor = 2;
+    applyCompletion(editor, {});
+
+    CHECK_EQ(editor.text, std::string("hello"));
+    CHECK_EQ(editor.cursor, 2);
+}
+
+TEST_CASE(applyCompletionReplacesWholeWord)
+{
+    Editor editor;
+    editor.text = "return\nret";
+    editor.cursor = (int)editor.text.size();
+    editor.completionSelection = 0;
+    applyCompletion(editor, completionOptionsFor(editor));
+
+    CHECK_EQ(editor.text, std::string("return\nreturn"));
+    CHECK_EQ(editor.cursor, (int)editor.text.size());
+}
+
+TEST_CASE(indentEditorInsertsSpaces)
+{
+    Editor editor;
+    editor.text = "abc";
+    editor.cursor = 0;
+    indentEditor(editor);
+
+    CHECK_EQ(editor.text, std::string("    abc"));
+    CHECK_EQ(editor.cursor, 4);
+}
+
+TEST_CASE(indentEditorIgnoresCollapsedSelection)
+{
+    Editor editor;
+    editor.text = "abc";
+    editor.cursor = 2;
+    editor.selectionAnchor = 2;
+    indentEditor(editor);
+
+    CHECK_EQ(editor.text, std::string("ab    c"));
+    CHECK_EQ(editor.cursor, 6);
+}
+
+TEST_CASE(indentEditorIndentsSelectedLines)
+{
+    Editor editor;
+    editor.text = "one\ntwo";
+    editor.selectionAnchor = 0;
+    editor.cursor = 7;
+    indentEditor(editor);
+
+    CHECK_EQ(editor.text, std::string("    one\n    two"));
+    CHECK_EQ(editor.cursor, 15);
+    CHECK_EQ(editor.selectionAnchor, 4);
+}
+
+TEST_CASE(insertNewLineIndentKeepsIndent)
+{
+    Editor editor;
+    editor.text = "    foo";
+    editor.cursor = (int)editor.text.size();
+    insertNewLineIndent(editor);
+
+    CHECK_EQ(editor.text, std::string("    foo\n    "));
+    CHECK_EQ(editor.cursor, (int)editor.text.size());
+}
+
+TEST_CASE(insertNewLineIndentAfterBrace)
+{
+    Editor editor;
+    editor.text = "    if (x) {";
+    editor.cursor = (int)editor.text.size();
+    insertNewLineIndent(editor);
+
+    CHECK_EQ(editor.text, std::string("    if (x) {\n        "));
+    CHECK_EQ(editor.cursor, (int)editor.text.size());
+}
+
+TEST_CASE(insertNewLineIndentReplacesSelection)
+{
+    Editor editor;
+    editor.text = "abc";
+    editor.selectionAnchor = 0;
+    editor.cursor = 3;
+    insertNewLineIndent(editor);
+
+    CHECK_EQ(editor.text, std::string("\n"));
+    CHECK_EQ(editor.cursor, 1);
+    CHECK_EQ(editor.selectionAnchor, -1);
+}

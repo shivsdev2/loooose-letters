@@ -148,3 +148,54 @@ TEST_CASE(physicsInvalidBody)
 
     b2DestroyWorld(world);
 }
+
+TEST_CASE(applyPhysicsSavesSnapshotForOpenFile)
+{
+    b2WorldDef worldDef = b2DefaultWorldDef();
+    b2WorldId world = b2CreateWorld(&worldDef);
+
+    std::vector<Word> words;
+    Editor editor;
+    editor.filePath = "notes.txt";
+    editor.text = "   "; // only spaces, no text measuring needed
+    editor.cursor = 2;
+    editor.selectionAnchor = 1;
+    editor.scroll = 30.0f;
+    Font font{};
+
+    applyPhysicsToAllText(editor, world, words, font);
+
+    CHECK(editor.hasPhysicsRestoreSnapshot);
+    CHECK_EQ(editor.physicsRestoreSnapshot.text, std::string("   "));
+    CHECK_EQ(editor.physicsRestoreSnapshot.cursor, 2);
+    CHECK_EQ(editor.physicsRestoreSnapshot.selectionAnchor, 1);
+    CHECK_EQ(editor.physicsRestoreScroll, 30.0f);
+    CHECK_EQ(editor.text, std::string(""));
+    CHECK_EQ(editor.cursor, 0);
+    CHECK_EQ(editor.selectionAnchor, -1);
+    CHECK_EQ(editor.scroll, 0.0f);
+    CHECK(words.empty());
+
+    b2DestroyWorld(world);
+}
+
+TEST_CASE(applyPhysicsSkipsSnapshotWithoutFile)
+{
+    b2WorldDef worldDef = b2DefaultWorldDef();
+    b2WorldId world = b2CreateWorld(&worldDef);
+
+    std::vector<Word> words;
+    Editor editor;
+    editor.text = "  ";
+    editor.cursor = 2;
+    Font font{};
+
+    applyPhysicsToAllText(editor, world, words, font);
+
+    CHECK(!editor.hasPhysicsRestoreSnapshot);
+    CHECK_EQ(editor.text, std::string(""));
+    CHECK_EQ(editor.cursor, 0);
+    CHECK(words.empty());
+
+    b2DestroyWorld(world);
+}

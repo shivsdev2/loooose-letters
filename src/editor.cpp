@@ -122,13 +122,14 @@ bool isSep(char c)
     return c == ' ' || c == '\t' || c == '\n';
 }
 
-bool isIdentifier(char c)
+bool isIdent(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
            (c >= '0' && c <= '9') || c == '_';
 }
 
-char closingPair(char c)
+// what we put after an opening bracket or quote
+char closerFor(char c)
 {
     if (c == '(') return ')';
     if (c == '[') return ']';
@@ -138,31 +139,29 @@ char closingPair(char c)
     return 0;
 }
 
-bool isClosingPair(char c)
+bool isCloser(char c)
 {
     return c == ')' || c == ']' || c == '}' || c == '"' || c == '\'';
 }
 
-std::vector<std::string> findCompletions(const Editor& editor)
+// words from the file that start with the part we are typing
+std::vector<std::string> scanCompletions(const Editor& editor)
 {
     std::vector<std::string> completions;
     int start = editor.cursor;
-    while (start > 0 && isIdentifier(editor.text[start - 1])) start--;
-    if (start == editor.cursor ||
-        (editor.cursor < (int)editor.text.size() && isIdentifier(editor.text[editor.cursor])))
+    while (start > 0 && isIdent(editor.text[start - 1])) start--;
+    if (start == editor.cursor) return completions;
+    // cursor is in the middle of a word, dont pop the list up
+    if (editor.cursor < (int)editor.text.size() && isIdent(editor.text[editor.cursor]))
         return completions;
 
     std::string prefix = editor.text.substr(start, editor.cursor - start);
     for (int i = 0; i < (int)editor.text.size();)
     {
-        if (!isIdentifier(editor.text[i]))
-        {
-            i++;
-            continue;
-        }
+        if (!isIdent(editor.text[i])) { i++; continue; }
 
         int wordStart = i;
-        while (i < (int)editor.text.size() && isIdentifier(editor.text[i])) i++;
+        while (i < (int)editor.text.size() && isIdent(editor.text[i])) i++;
         int length = i - wordStart;
         if (length > (int)prefix.size() &&
             editor.text.compare(wordStart, prefix.size(), prefix) == 0)
@@ -259,15 +258,93 @@ void dropLastWord(Editor& editor, const Font& font, b2WorldId world, std::vector
 }
 }
 
+std::vector<std::string> completionOptionsFor(const Editor& editor)
+{
+    return scanCompletions(editor);
+}
+
 std::string completionFor(const Editor& editor)
 {
     std::vector<std::string> completions = completionOptionsFor(editor);
-    return completions.empty() ? std::string{} : completions.front();
+    if (completions.empty()) return "";
+    return completions[0];
 }
 
-std::vector<std::string> completionOptionsFor(const Editor& editor)
+void applyCompletion(Editor& editor, const std::vector<std::string>& completions)
 {
-    return findCompletions(editor);
+    if (completions.empty()) return;
+    int start = editor.cursor;
+    while (start > 0 && isIdent(editor.text[start - 1])) start--;
+    std::string prefix = editor.text.substr(start, editor.cursor - start);
+    int selected = std::clamp(editor.completionSelection, 0,
+                              (int)completions.size() - 1);
+    editor.text.replace(start, prefix.size(), completions[selected]);
+    editor.cursor = start + (int)completions[selected].size();
+    editor.selectionAnchor = -1;
+    editor.completionSelection = 0;
+}
+
+void insertIndent(Editor& editor)
+{
+    editor.text.insert(editor.cursor, "    ");
+    editor.cursor += 4;
+    editor.selectionAnchor = -1;
+}
+
+void indentSelection(Editor& editor)
+{
+    int startSelection = selStart(editor);
+    int endSelection = selEnd(editor);
+    std::vector<int> lineStarts;
+    int line = editor.lineStart(startSelection);
+    while (line <= endSelection)
+    {
+        lineStarts.push_back(line);
+        int nextLine = (int)editor.text.find('\n', line);
+        if (nextLine < 0) break;
+        line = nextLine + 1;
+    }
+
+    for (auto it = lineStarts.rbegin(); it != lineStarts.rend(); ++it)
+        editor.text.insert(*it, "    ");
+
+    int cursorLines = 0;
+    int anchorLines = 0;
+    for (int lineStart : lineStarts)
+    {
+        if (lineStart <= editor.cursor) cursorLines++;
+        if (lineStart <= editor.selectionAnchor) anchorLines++;
+    }
+    editor.cursor += cursorLines * 4;
+    editor.selectionAnchor += anchorLines * 4;
+}
+
+void indentEditor(Editor& editor)
+{
+    if (hasSel(editor)) indentSelection(editor);
+    else insertIndent(editor);
+}
+
+void insertNewLineIndent(Editor& editor)
+{
+    int lineStart = editor.lineStart(editor.cursor);
+    std::string indent;
+    while (lineStart + (int)indent.size() < (int)editor.text.size())
+    {
+        char c = editor.text[lineStart + indent.size()];
+        if (c != ' ' && c != '\t') break;
+        indent += c;
+    }
+
+    bool afterBrace = editor.cursor > 0 && editor.text[editor.cursor - 1] == '{';
+    if (afterBrace) indent += "    ";
+
+    eraseSel(editor);
+    std::string insertion = "\n" + indent;
+    editor.text.insert(editor.cursor, insertion);
+    editor.cursor += (int)insertion.size();
+    editor.selectionAnchor = -1;
+    editor.completionSelection = 0;
 }
 
 void handleEditor(Editor& editor, Search& search, const Font& font,
@@ -449,58 +526,15 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
 
     if (IsKeyPressed(KEY_TAB))
     {
-        int start = editor.cursor;
-        while (start > 0 && isIdentifier(editor.text[start - 1])) start--;
-        std::string prefix = editor.text.substr(start, editor.cursor - start);
-        std::vector<std::string> completions =
-            hasSel(editor) ? std::vector<std::string>{} : completionOptionsFor(editor);
+        std::vector<std::string> completions;
+        if (!hasSel(editor)) completions = completionOptionsFor(editor);
+        saveUndo();
 
+        // tab takes the highlighted completion, else it indents
         if (!completions.empty())
-        {
-            saveUndo();
-            int selected = std::clamp(editor.completionSelection, 0,
-                                      (int)completions.size() - 1);
-            const std::string& completion = completions[selected];
-            editor.text.replace(start, prefix.size(), completion);
-            editor.cursor = start + (int)completion.size();
-            editor.selectionAnchor = -1;
-            editor.completionSelection = 0;
-        }
-        else if (hasSel(editor))
-        {
-            int startSelection = selStart(editor);
-            int endSelection = selEnd(editor);
-            std::vector<int> lineStarts;
-            int line = editor.lineStart(startSelection);
-            while (line <= endSelection)
-            {
-                lineStarts.push_back(line);
-                int nextLine = (int)editor.text.find('\n', line);
-                if (nextLine < 0) break;
-                line = nextLine + 1;
-            }
-
-            saveUndo();
-            for (auto it = lineStarts.rbegin(); it != lineStarts.rend(); ++it)
-                editor.text.insert(*it, "    ");
-
-            int cursorLines = 0;
-            int anchorLines = 0;
-            for (int lineStart : lineStarts)
-            {
-                if (lineStart <= editor.cursor) cursorLines++;
-                if (lineStart <= editor.selectionAnchor) anchorLines++;
-            }
-            editor.cursor += cursorLines * 4;
-            editor.selectionAnchor += anchorLines * 4;
-        }
+            applyCompletion(editor, completions);
         else
-        {
-            saveUndo();
-            editor.text.insert(editor.cursor, "    ");
-            editor.cursor += 4;
-            editor.selectionAnchor = -1;
-        }
+            indentEditor(editor);
     }
 
     int key = GetCharPressed();
@@ -508,7 +542,8 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     {
         if (key >= 32 && key <= 126)
         {
-            if (!hasSel(editor) && isClosingPair((char)key) &&
+            // typing the closing char when its already there just steps over it
+            if (!hasSel(editor) && isCloser((char)key) &&
                 editor.cursor < (int)editor.text.size() &&
                 editor.text[editor.cursor] == (char)key)
             {
@@ -521,9 +556,10 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
             if (key == ' ' && physicsEnabled && !hasSel(editor))
                 dropLastWord(editor, font, world, words);
 
-            char close = closingPair((char)key);
+            char close = closerFor((char)key);
             if (close != 0)
             {
+                // wrap the selection if there is one
                 if (hasSel(editor))
                 {
                     int start = selStart(editor);
@@ -552,43 +588,15 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     }
 
     if (IsKeyPressed(KEY_ENTER)) {
-        std::vector<std::string> completions =
-            hasSel(editor) ? std::vector<std::string>{} : completionOptionsFor(editor);
+        std::vector<std::string> completions;
+        if (!hasSel(editor)) completions = completionOptionsFor(editor);
+        saveUndo();
+
+        // enter takes the completion while the list is there, else a new line
         if (!completions.empty())
-        {
-            int start = editor.cursor;
-            while (start > 0 && isIdentifier(editor.text[start - 1])) start--;
-            std::string prefix = editor.text.substr(start, editor.cursor - start);
-            int selected = std::clamp(editor.completionSelection, 0,
-                                      (int)completions.size() - 1);
-            saveUndo();
-            editor.text.replace(start, prefix.size(), completions[selected]);
-            editor.cursor = start + (int)completions[selected].size();
-            editor.selectionAnchor = -1;
-            editor.completionSelection = 0;
-        }
+            applyCompletion(editor, completions);
         else
-        {
-            int lineStart = editor.lineStart(editor.cursor);
-            std::string indent;
-            while (lineStart + (int)indent.size() < (int)editor.text.size())
-            {
-                char c = editor.text[lineStart + indent.size()];
-                if (c != ' ' && c != '\t') break;
-                indent += c;
-            }
-
-            bool afterBrace = editor.cursor > 0 && editor.text[editor.cursor - 1] == '{';
-            if (afterBrace) indent += "    ";
-
-            saveUndo();
-            eraseSel(editor);
-            std::string insertion = "\n" + indent;
-            editor.text.insert(editor.cursor, insertion);
-            editor.cursor += (int)insertion.size();
-            editor.selectionAnchor = -1;
-            editor.completionSelection = 0;
-        }
+            insertNewLineIndent(editor);
     }
 
     float dt = GetFrameTime();
@@ -690,8 +698,8 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
         }
     }
 
-    std::vector<std::string> completions =
-        hasSel(editor) ? std::vector<std::string>{} : completionOptionsFor(editor);
+    std::vector<std::string> completions;
+    if (!hasSel(editor)) completions = completionOptionsFor(editor);
     if (IsKeyPressed(KEY_UP))
     {
         if (!completions.empty())
@@ -746,6 +754,7 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
 
     editor.clampCursor();
 
+    // keep the cursor line in view
     float visibleTop = Constants::PAD + Constants::TOP_PADDING;
     float visibleBottom = GetScreenHeight() - Constants::STATUS_BAR_HEIGHT;
     float cursorY = visibleTop + editor.lineOf(editor.cursor) * editor.lineHeight() -

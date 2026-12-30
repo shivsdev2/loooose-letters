@@ -19,6 +19,7 @@ bool openOrCreateFile(const std::string& path, std::string& contents, std::strin
         return true;
     }
 
+    // file is missing, create an empty one so ctrl+s has somewhere to go
     std::ofstream output(path, std::ios::binary);
     if (!output)
     {
@@ -37,7 +38,7 @@ bool saveFile(const std::string& path, const std::string& contents, std::string&
         error = "Could not save file: " + path;
         return false;
     }
-    output.write(contents.data(), static_cast<std::streamsize>(contents.size()));
+    output.write(contents.data(), (std::streamsize)contents.size());
     if (!output)
     {
         error = "Could not save file: " + path;

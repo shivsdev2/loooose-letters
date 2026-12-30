@@ -69,6 +69,7 @@ void clearWords(std::vector<Word>& words)
 
 void applyPhysicsToAllText(Editor& editor, b2WorldId world, std::vector<Word>& words, const Font& font)
 {
+    // keep the file text so turning physics off doesnt scramble the source
     if (!editor.filePath.empty())
     {
         editor.physicsRestoreSnapshot = {
@@ -135,6 +136,7 @@ void syncWordGeometry(std::vector<Word>& words, const Editor& editor,
 
 void convertPhysicsToText(Editor& editor, std::vector<Word>& words)
 {
+    // a file was opened, put the original text back instead of the fallen words
     if (!editor.filePath.empty() && editor.hasPhysicsRestoreSnapshot)
     {
         clearWords(words);
