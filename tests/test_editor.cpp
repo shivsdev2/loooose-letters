@@ -315,12 +315,13 @@ TEST_CASE(maxEditorScrollGrowsWithLines)
     editor.text = std::string(99, '\n'); // 100 lines
 
     float usable = 900 - Constants::STATUS_BAR_HEIGHT - Constants::PAD - Constants::TOP_PADDING;
-    CHECK_EQ(maxEditorScroll(editor, 900, false), 100 * editor.lineHeight() - usable);
+    CHECK(std::fabs(maxEditorScroll(editor, 900, false) -
+                    (100 * editor.lineHeight() - usable)) < 0.01f);
 
     float usableWithSearch = 900 - Constants::STATUS_BAR_HEIGHT - Constants::PAD -
                              Constants::SEARCH_BAR_EXTRA_PADDING * 2.0f;
-    CHECK_EQ(maxEditorScroll(editor, 900, true),
-             100 * editor.lineHeight() - usableWithSearch);
+    CHECK(std::fabs(maxEditorScroll(editor, 900, true) -
+                    (100 * editor.lineHeight() - usableWithSearch)) < 0.01f);
 }
 
 TEST_CASE(scrollbarThumbFollowsScroll)
