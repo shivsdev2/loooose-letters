@@ -67,6 +67,8 @@ struct App
     std::vector<std::string> recentFiles;
     int pickerSelected = -1;
     int pickerScroll = 0;
+    bool scrollbarDragging = false;
+    float scrollbarGrabOffset = 0.0f;
     std::string statusMessage;
     float statusMessageUntil = 0.0f;
 
@@ -526,7 +528,7 @@ struct App
         editor.filePath = filePath;
         editor.text = initialText;
         editor.savedText = initialText;
-        editor.cursor = (int)editor.text.size();
+        editor.cursor = 0;
 
         b2WorldDef worldDef = b2DefaultWorldDef();
         worldDef.gravity = {gravityX, gravityY};
@@ -756,11 +758,35 @@ struct App
                 shellScroll(shell, (int)(wheel * 3.0f));
             if (editor.scroll < 0) editor.scroll = 0;
 
-            int lineCount = (int)std::count(editor.text.begin(), editor.text.end(), '\n') + 1;
-            float contentHeight = lineCount * editor.lineHeight();
-            float topPad = Constants::PAD + (search.open ? Constants::SEARCH_BAR_EXTRA_PADDING * 2.0f : Constants::TOP_PADDING);
-            float usableHeight = GetScreenHeight() - Constants::STATUS_BAR_HEIGHT - topPad;
-            float maxScroll = std::max(0.0f, contentHeight - usableHeight);
+            float maxScroll = maxEditorScroll(editor, screenHeight, search.open);
+
+            if (!pickerOpen && !confirmOpen && !fontManager.showFontMenu && !panelOpen)
+            {
+                Rectangle track = editorScrollbarTrack(screenWidth, screenHeight, search.open);
+                Rectangle thumb = editorScrollbarThumb(editor, screenWidth, screenHeight, search.open);
+                if (maxScroll > 0.0f && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) &&
+                    CheckCollisionPointRec(mouse, track))
+                {
+                    // grab the thumb, or jump to the clicked spot on the track
+                    scrollbarDragging = true;
+                    scrollbarGrabOffset = CheckCollisionPointRec(mouse, thumb)
+                        ? mouse.y - thumb.y : thumb.height / 2.0f;
+                }
+
+                if (scrollbarDragging)
+                {
+                    if (IsMouseButtonDown(MOUSE_LEFT_BUTTON))
+                    {
+                        float travel = std::max(1.0f, track.height - thumb.height);
+                        float t = std::clamp((mouse.y - scrollbarGrabOffset - track.y) / travel,
+                                             0.0f, 1.0f);
+                        editor.scroll = t * maxScroll;
+                    }
+                    else scrollbarDragging = false;
+                }
+            }
+            else scrollbarDragging = false;
+
             if (editor.scroll > maxScroll) editor.scroll = maxScroll;
 
             if (panelOpen) {

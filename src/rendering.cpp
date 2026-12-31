@@ -417,6 +417,15 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
             }
         }
     }
+
+    // scrollbar on the right side
+    if (maxEditorScroll(editor, screenHeight, search.open) > 0.0f)
+    {
+        Rectangle track = editorScrollbarTrack(GetScreenWidth(), screenHeight, search.open);
+        Rectangle thumb = editorScrollbarThumb(editor, GetScreenWidth(), screenHeight, search.open);
+        DrawRectangleRounded(track, 1.0f, 8, Color{38, 41, 49, 255});
+        DrawRectangleRounded(thumb, 1.0f, 8, Color{92, 98, 112, 255});
+    }
 }
 
 void drawWords(const std::vector<Word>& words, const Search& search, const Editor& editor,

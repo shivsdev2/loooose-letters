@@ -1,6 +1,7 @@
 #include "test_framework.hpp"
 #include "editor.hpp"
 #include "raylib.h"
+#include <cmath>
 
 TEST_CASE(splitLinesTest)
 {
@@ -253,6 +254,19 @@ TEST_CASE(indentEditorIndentsSelectedLines)
     CHECK_EQ(editor.selectionAnchor, 4);
 }
 
+TEST_CASE(indentEditorSkipsLineAtSelectionEnd)
+{
+    Editor editor;
+    editor.text = "one\ntwo";
+    editor.selectionAnchor = 0;
+    editor.cursor = 4;
+    indentEditor(editor);
+
+    CHECK_EQ(editor.text, std::string("    one\ntwo"));
+    CHECK_EQ(editor.cursor, 8);
+    CHECK_EQ(editor.selectionAnchor, 4);
+}
+
 TEST_CASE(insertNewLineIndentKeepsIndent)
 {
     Editor editor;
@@ -286,4 +300,51 @@ TEST_CASE(insertNewLineIndentReplacesSelection)
     CHECK_EQ(editor.text, std::string("\n"));
     CHECK_EQ(editor.cursor, 1);
     CHECK_EQ(editor.selectionAnchor, -1);
+}
+
+TEST_CASE(maxEditorScrollShortFileIsZero)
+{
+    Editor editor;
+    editor.text = "one\ntwo";
+    CHECK_EQ(maxEditorScroll(editor, 900, false), 0.0f);
+}
+
+TEST_CASE(maxEditorScrollGrowsWithLines)
+{
+    Editor editor;
+    editor.text = std::string(99, '\n'); // 100 lines
+
+    float usable = 900 - Constants::STATUS_BAR_HEIGHT - Constants::PAD - Constants::TOP_PADDING;
+    CHECK_EQ(maxEditorScroll(editor, 900, false), 100 * editor.lineHeight() - usable);
+
+    float usableWithSearch = 900 - Constants::STATUS_BAR_HEIGHT - Constants::PAD -
+                             Constants::SEARCH_BAR_EXTRA_PADDING * 2.0f;
+    CHECK_EQ(maxEditorScroll(editor, 900, true),
+             100 * editor.lineHeight() - usableWithSearch);
+}
+
+TEST_CASE(scrollbarThumbFollowsScroll)
+{
+    Editor editor;
+    editor.text = std::string(99, '\n');
+
+    Rectangle track = editorScrollbarTrack(1440, 900, false);
+    CHECK_EQ(track.x, 1440.0f - Constants::SCROLLBAR_WIDTH - Constants::SCROLLBAR_MARGIN);
+    CHECK_EQ(track.y, Constants::PAD + Constants::TOP_PADDING);
+
+    editor.scroll = 0.0f;
+    Rectangle top = editorScrollbarThumb(editor, 1440, 900, false);
+    CHECK_EQ(top.y, track.y);
+    CHECK(top.height >= Constants::SCROLLBAR_MIN_THUMB);
+    CHECK(top.height < track.height);
+
+    float maxScroll = maxEditorScroll(editor, 900, false);
+    editor.scroll = maxScroll;
+    Rectangle bottom = editorScrollbarThumb(editor, 1440, 900, false);
+    CHECK(std::fabs(bottom.y + bottom.height - (track.y + track.height)) < 0.01f);
+
+    // short files do not show a thumb
+    Editor small;
+    small.text = "one";
+    CHECK_EQ(editorScrollbarThumb(small, 1440, 900, false).height, 0.0f);
 }

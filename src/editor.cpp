@@ -41,6 +41,41 @@ const std::vector<std::string>& Editor::lines() const
     return lineCache;
 }
 
+float maxEditorScroll(const Editor& editor, int screenHeight, bool searchOpen)
+{
+    int lineCount = (int)std::count(editor.text.begin(), editor.text.end(), '\n') + 1;
+    float contentHeight = lineCount * editor.lineHeight();
+    float topPad = Constants::PAD +
+        (searchOpen ? Constants::SEARCH_BAR_EXTRA_PADDING * 2.0f : Constants::TOP_PADDING);
+    float usableHeight = screenHeight - Constants::STATUS_BAR_HEIGHT - topPad;
+    return std::max(0.0f, contentHeight - usableHeight);
+}
+
+Rectangle editorScrollbarTrack(int screenWidth, int screenHeight, bool searchOpen)
+{
+    float top = Constants::PAD + Constants::TOP_PADDING +
+        (searchOpen ? Constants::SEARCH_BAR_EXTRA_PADDING : 0.0f);
+    float height = screenHeight - Constants::STATUS_BAR_HEIGHT - top;
+    return {screenWidth - Constants::SCROLLBAR_WIDTH - Constants::SCROLLBAR_MARGIN,
+            top, Constants::SCROLLBAR_WIDTH, std::max(0.0f, height)};
+}
+
+Rectangle editorScrollbarThumb(const Editor& editor, int screenWidth, int screenHeight,
+                               bool searchOpen)
+{
+    Rectangle track = editorScrollbarTrack(screenWidth, screenHeight, searchOpen);
+    float maxScroll = maxEditorScroll(editor, screenHeight, searchOpen);
+    if (maxScroll <= 0.0f) return {0, 0, 0, 0};
+
+    float contentHeight = track.height + maxScroll;
+    float thumbHeight = std::max(Constants::SCROLLBAR_MIN_THUMB,
+                                 track.height * track.height / contentHeight);
+    thumbHeight = std::min(thumbHeight, track.height);
+    float ratio = std::clamp(editor.scroll / maxScroll, 0.0f, 1.0f);
+    return {track.x, track.y + (track.height - thumbHeight) * ratio,
+            track.width, thumbHeight};
+}
+
 void updateSearch(Search& search, Editor& editor, std::vector<Word>& words)
 {
     search.matches.clear();
@@ -299,6 +334,8 @@ void indentSelection(Editor& editor)
     int line = editor.lineStart(startSelection);
     while (line <= endSelection)
     {
+        // a selection that stops at the start of a line does not touch that line
+        if (line == endSelection && line > startSelection) break;
         lineStarts.push_back(line);
         int nextLine = (int)editor.text.find('\n', line);
         if (nextLine < 0) break;
@@ -353,6 +390,8 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     bool ctrl = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL);
     bool alt = IsKeyDown(KEY_LEFT_ALT) || IsKeyDown(KEY_RIGHT_ALT);
     bool savedUndo = false;
+    int startCursor = editor.cursor;
+    std::size_t startSize = editor.text.size();
 
     auto saveUndo = [&]()
     {
@@ -364,14 +403,25 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
         savedUndo = true;
     };
 
+    Vector2 mousePos = GetMousePosition();
+    Rectangle scrollbarTrack = editorScrollbarTrack(GetScreenWidth(), GetScreenHeight(), search.open);
+    bool onScrollbar = mousePos.x >= scrollbarTrack.x - 2.0f &&
+                       mousePos.x <= scrollbarTrack.x + scrollbarTrack.width + Constants::SCROLLBAR_MARGIN &&
+                       mousePos.y >= scrollbarTrack.y &&
+                       mousePos.y <= scrollbarTrack.y + scrollbarTrack.height;
+
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-        bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-        int oldCursor = editor.cursor;
-        if (!shift) editor.selectionAnchor = -1;
-        else if (editor.selectionAnchor < 0) editor.selectionAnchor = oldCursor;
-        editor.mouseSelecting = cursorFromMouse(editor, font, search);
-        if (editor.mouseSelecting && !shift)
-            editor.selectionAnchor = editor.cursor;
+        if (onScrollbar)
+            editor.mouseSelecting = false;
+        else {
+            bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
+            int oldCursor = editor.cursor;
+            if (!shift) editor.selectionAnchor = -1;
+            else if (editor.selectionAnchor < 0) editor.selectionAnchor = oldCursor;
+            editor.mouseSelecting = cursorFromMouse(editor, font, search);
+            if (editor.mouseSelecting && !shift)
+                editor.selectionAnchor = editor.cursor;
+        }
     }
     else if (editor.mouseSelecting && IsMouseButtonDown(MOUSE_LEFT_BUTTON))
         cursorFromMouse(editor, font, search);
@@ -384,6 +434,7 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     {
         editor.backspaceRepeatTimer = 0.0f;
         editor.deleteRepeatTimer = 0.0f;
+        editor.arrowRepeatTimer = 0.0f;
         if (alt)
         {
             editor.clampCursor();
@@ -588,15 +639,8 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     }
 
     if (IsKeyPressed(KEY_ENTER)) {
-        std::vector<std::string> completions;
-        if (!hasSel(editor)) completions = completionOptionsFor(editor);
         saveUndo();
-
-        // enter takes the completion while the list is there, else a new line
-        if (!completions.empty())
-            applyCompletion(editor, completions);
-        else
-            insertNewLineIndent(editor);
+        insertNewLineIndent(editor);
     }
 
     float dt = GetFrameTime();
@@ -671,7 +715,31 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
     else editor.deleteRepeatTimer = 0.0f;
 
     bool shift = IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT);
-    if (IsKeyPressed(KEY_LEFT))
+
+    // arrow keys repeat while held down, like backspace and delete
+    bool leftPressed = IsKeyPressed(KEY_LEFT);
+    bool rightPressed = IsKeyPressed(KEY_RIGHT);
+    bool upPressed = IsKeyPressed(KEY_UP);
+    bool downPressed = IsKeyPressed(KEY_DOWN);
+    bool arrowHeld = IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_RIGHT) ||
+                     IsKeyDown(KEY_UP) || IsKeyDown(KEY_DOWN);
+    if (leftPressed || rightPressed || upPressed || downPressed)
+        editor.arrowRepeatTimer = Constants::ARROW_INITIAL_DELAY;
+    else if (arrowHeld)
+    {
+        editor.arrowRepeatTimer -= dt;
+        if (editor.arrowRepeatTimer <= 0.0f)
+        {
+            editor.arrowRepeatTimer = Constants::ARROW_REPEAT_DELAY;
+            if (IsKeyDown(KEY_LEFT)) leftPressed = true;
+            if (IsKeyDown(KEY_RIGHT)) rightPressed = true;
+            if (IsKeyDown(KEY_UP)) upPressed = true;
+            if (IsKeyDown(KEY_DOWN)) downPressed = true;
+        }
+    }
+    else editor.arrowRepeatTimer = 0.0f;
+
+    if (leftPressed)
     {
         if (!shift && hasSel(editor))
         {
@@ -684,7 +752,7 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
             if (editor.cursor > 0) editor.cursor--;
         }
     }
-    if (IsKeyPressed(KEY_RIGHT))
+    if (rightPressed)
     {
         if (!shift && hasSel(editor))
         {
@@ -700,7 +768,7 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
 
     std::vector<std::string> completions;
     if (!hasSel(editor)) completions = completionOptionsFor(editor);
-    if (IsKeyPressed(KEY_UP))
+    if (upPressed)
     {
         if (!completions.empty())
             editor.completionSelection =
@@ -719,7 +787,7 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
             }
         }
     }
-    if (IsKeyPressed(KEY_DOWN))
+    if (downPressed)
     {
         if (!completions.empty())
             editor.completionSelection =
@@ -754,15 +822,19 @@ void handleEditor(Editor& editor, Search& search, const Font& font,
 
     editor.clampCursor();
 
-    // keep the cursor line in view
-    float visibleTop = Constants::PAD + Constants::TOP_PADDING;
-    float visibleBottom = GetScreenHeight() - Constants::STATUS_BAR_HEIGHT;
-    float cursorY = visibleTop + editor.lineOf(editor.cursor) * editor.lineHeight() -
-                    editor.scroll;
-    if (cursorY < visibleTop)
-        editor.scroll = std::max(0.0f, editor.scroll - (visibleTop - cursorY));
-    else if (cursorY + editor.fontSize > visibleBottom)
-        editor.scroll += cursorY + editor.fontSize - visibleBottom;
+    // keep the cursor line in view, but only when typing or moving the cursor,
+    // so the mouse wheel can scroll away from it
+    if (editor.cursor != startCursor || editor.text.size() != startSize)
+    {
+        float visibleTop = Constants::PAD + Constants::TOP_PADDING;
+        float visibleBottom = GetScreenHeight() - Constants::STATUS_BAR_HEIGHT;
+        float cursorY = visibleTop + editor.lineOf(editor.cursor) * editor.lineHeight() -
+                        editor.scroll;
+        if (cursorY < visibleTop)
+            editor.scroll = std::max(0.0f, editor.scroll - (visibleTop - cursorY));
+        else if (cursorY + editor.fontSize > visibleBottom)
+            editor.scroll += cursorY + editor.fontSize - visibleBottom;
+    }
 }
 
 void handleSearch(Search& search, Editor& editor, std::vector<Word>& words)

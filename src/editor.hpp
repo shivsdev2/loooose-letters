@@ -19,3 +19,7 @@ std::vector<std::string> completionOptionsFor(const Editor& editor);
 void applyCompletion(Editor& editor, const std::vector<std::string>& completions);
 void indentEditor(Editor& editor);
 void insertNewLineIndent(Editor& editor);
+
+float maxEditorScroll(const Editor& editor, int screenHeight, bool searchOpen);
+Rectangle editorScrollbarTrack(int screenWidth, int screenHeight, bool searchOpen);
+Rectangle editorScrollbarThumb(const Editor& editor, int screenWidth, int screenHeight, bool searchOpen);

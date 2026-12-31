@@ -23,7 +23,7 @@ on Linux.
   asks before closing or opening another file with unsaved changes.
 - Syntax highlighting for common code files like `.c`, `.cpp`, `.h`, `.py`,
   `.js`, `.ts`, `.json` and `.sh`. Other files are drawn as plain text.
-- Autocomplete list with words from the current file. Tab or Enter takes the
+- Autocomplete list with words from the current file. Tab takes the
   selected word and Up / Down moves through the list.
 - Auto-closing brackets and quotes. Tab indents the selected lines (or adds 4
   spaces), Enter keeps the indent of the current line and adds 4 more spaces
@@ -73,7 +73,7 @@ the fonts next to the binary.
 | Ctrl+Alt+Backspace | Reset gravity to normal |
 | Space | Drop the last word (when physics is on) |
 | Tab | Take the completion, or indent |
-| Enter | Take the completion, or start a new line |
+| Enter | Start a new line (keeps the indent) |
 | Up / Down | Choose a completion |
 | Ctrl+Z | Undo |
 | Ctrl+Y or Ctrl+Shift+Z | Redo |

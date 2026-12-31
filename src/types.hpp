@@ -24,6 +24,11 @@ namespace Constants
     constexpr float BACKSPACE_REPEAT_DELAY = 0.04f;
     constexpr float DELETE_INITIAL_DELAY = 0.4f;
     constexpr float DELETE_REPEAT_DELAY = 0.04f;
+    constexpr float ARROW_INITIAL_DELAY = 0.4f;
+    constexpr float ARROW_REPEAT_DELAY = 0.05f;
+    constexpr float SCROLLBAR_WIDTH = 8.0f;
+    constexpr float SCROLLBAR_MARGIN = 8.0f;
+    constexpr float SCROLLBAR_MIN_THUMB = 30.0f;
     constexpr float FONT_SIZE_MIN = 10.0f, FONT_SIZE_MAX = 72.0f;
     constexpr float FONT_SIZE_STEP = 2.0f;
     constexpr float FONT_SIZE_DEFAULT = 32.0f;
@@ -85,6 +90,7 @@ struct Editor
     float fontSize = Constants::FONT_SIZE_DEFAULT;
     float backspaceRepeatTimer = 0.0f;
     float deleteRepeatTimer = 0.0f;
+    float arrowRepeatTimer = 0.0f;
     std::vector<TextSnapshot> undoHistory;
     std::vector<TextSnapshot> redoHistory;
 
