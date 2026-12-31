@@ -242,7 +242,7 @@ bool shellLoadFont(ShellTerminal& term, const std::string& path)
 {
     if (term.ownsFont) shellUnloadFont(term);
 
-    Font loaded = LoadFontEx(path.c_str(), (int)(Constants::SHELL_FONT_SIZE * 2.0f), nullptr, 0);
+    Font loaded = LoadFontEx(path.c_str(), (int)Constants::SHELL_FONT_SIZE, nullptr, 0);
     if (!IsFontValid(loaded))
     {
         TraceLog(LOG_WARNING, "Unable to load the terminal font '%s'.", path.c_str());

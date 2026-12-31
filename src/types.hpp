@@ -27,22 +27,25 @@ namespace Constants
     constexpr float FONT_SIZE_MIN = 10.0f, FONT_SIZE_MAX = 72.0f;
     constexpr float FONT_SIZE_STEP = 2.0f;
     constexpr float FONT_SIZE_DEFAULT = 32.0f;
-    constexpr int FONT_LOAD_SIZE = 144;
+    constexpr int FONT_LOAD_SIZE = 72;
+    constexpr int UI_FONT_SMALL_SIZE = 18;
+    constexpr int UI_FONT_SIZE = 22;
+    constexpr int UI_FONT_BIG_SIZE = 28;
     constexpr float FONT_MENU_WIDTH = 280.0f, FONT_MENU_HEIGHT = 360.0f;
-    constexpr float FONT_MENU_ITEM_HEIGHT = 36.0f;
+    constexpr float FONT_MENU_ITEM_HEIGHT = 40.0f;
     constexpr float FONT_MENU_SCROLL_SPEED = 30.0f;
-    constexpr float ACTION_MENU_WIDTH = 224.0f, ACTION_MENU_HEIGHT = 216.0f;
+    constexpr float ACTION_MENU_WIDTH = 240.0f, ACTION_MENU_HEIGHT = 256.0f;
     constexpr float ACTION_MENU_ITEM_HEIGHT = 40.0f;
     constexpr float MENU_BUTTON_SIZE = 36.0f;
     constexpr float STATUS_BAR_HEIGHT = 44.0f;
     constexpr float TOP_PADDING = 40.0f;
     constexpr float SEARCH_BAR_EXTRA_PADDING = 40.0f;
     constexpr float LINE_NUMBER_MARGIN = 12.0f;
-    constexpr float LINE_NUMBER_FONT_SIZE = 18.0f;
+    constexpr float LINE_NUMBER_FONT_SIZE = 20.0f;
     constexpr float CURSOR_BLINK_RATE = 2.0f;
     constexpr int PHYSICS_SUB_STEPS = 4;
     constexpr float TERMINAL_PANEL_HEIGHT = 300.0f;
-    constexpr float SHELL_FONT_SIZE = 17.0f;
+    constexpr float SHELL_FONT_SIZE = 19.0f;
     constexpr float SHELL_PADDING = 8.0f;
     constexpr float LINE_BREAK_THRESHOLD_MULTIPLIER = 1.0f;
 }
@@ -70,6 +73,7 @@ struct Editor
 {
     std::string text;
     std::string filePath;
+    std::string savedText;
     int cursor = 0;
     int completionSelection = 0;
     int selectionAnchor = -1;

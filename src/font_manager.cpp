@@ -117,17 +117,17 @@ void handleFontMenu(FontManager& fontManager)
         menuY = GetScreenHeight() - menuHeight - 30;
 
     fontManager.fontMenuScroll -= GetMouseWheelMove() * Constants::FONT_MENU_SCROLL_SPEED;
-    float maxScroll = std::max(0.0f, fontManager.fontPaths.size() * Constants::FONT_MENU_ITEM_HEIGHT - menuHeight + 40);
+    float maxScroll = std::max(0.0f, fontManager.fontPaths.size() * Constants::FONT_MENU_ITEM_HEIGHT - menuHeight + 48);
     if (fontManager.fontMenuScroll < 0) fontManager.fontMenuScroll = 0;
     if (fontManager.fontMenuScroll > maxScroll) fontManager.fontMenuScroll = maxScroll;
 
     for (int i = 0; i < (int)fontManager.fontPaths.size(); i++)
     {
-        float itemY = menuY + 42 + i * Constants::FONT_MENU_ITEM_HEIGHT - fontManager.fontMenuScroll;
-        if (itemY >= menuY + 38 && itemY + 32 <= menuY + menuHeight - 8)
+        float itemY = menuY + 48 + i * Constants::FONT_MENU_ITEM_HEIGHT - fontManager.fontMenuScroll;
+        if (itemY >= menuY + 44 && itemY + 36 <= menuY + menuHeight - 8)
         {
             bool hover = mouse.x >= menuX && mouse.x <= menuX + menuWidth &&
-                         mouse.y >= itemY && mouse.y <= itemY + 32;
+                         mouse.y >= itemY && mouse.y <= itemY + 36;
 
             if (hover && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
             {
@@ -161,20 +161,20 @@ void drawFontMenu(FontManager& fontManager, const Font& currentFont, int screenW
     DrawRectangleRounded({menuX, menuY, menuWidth, menuHeight}, 0.1f, 8, Color{30, 32, 38, 255});
     DrawRectangleRoundedLinesEx({menuX, menuY, menuWidth, menuHeight}, 0.1f, 8, 2, Color{60, 64, 74, 255});
 
-    DrawTextEx(currentFont, "SELECT FONT", {menuX + 15, menuY + 12}, 22, 1, Color{200, 200, 210, 255});
+    DrawTextEx(currentFont, "SELECT FONT", {menuX + 15, menuY + 10}, 26, 1, Color{200, 200, 210, 255});
 
     for (int i = 0; i < (int)fontManager.fontPaths.size(); i++) {
-        float itemY = menuY + 42 + i * Constants::FONT_MENU_ITEM_HEIGHT - fontManager.fontMenuScroll;
-        if (itemY < menuY + 38 || itemY + 32 > menuY + menuHeight - 8) continue;
+        float itemY = menuY + 48 + i * Constants::FONT_MENU_ITEM_HEIGHT - fontManager.fontMenuScroll;
+        if (itemY < menuY + 44 || itemY + 36 > menuY + menuHeight - 8) continue;
 
         bool isCurrent = (i == fontManager.currentFontIndex);
         bool hover = GetMousePosition().x >= menuX && GetMousePosition().x <= menuX + menuWidth &&
-                     GetMousePosition().y >= itemY && GetMousePosition().y <= itemY + 28;
+                     GetMousePosition().y >= itemY && GetMousePosition().y <= itemY + 36;
 
         Color bgColor = isCurrent ? Color{60, 100, 180, 255} : (hover ? Color{50, 55, 65, 255} : Color{40, 44, 52, 255});
         Color textColor = isCurrent ? RAYWHITE : Color{220, 222, 230, 255};
 
-        DrawRectangleRounded({menuX + 5, itemY, menuWidth - 10, 32}, 0.3f, 8, bgColor);
+        DrawRectangleRounded({menuX + 5, itemY, menuWidth - 10, 36}, 0.3f, 8, bgColor);
 
         std::string name = fontManager.fontPaths[i];
         size_t pos = name.find_last_of("/\\");
@@ -182,9 +182,9 @@ void drawFontMenu(FontManager& fontManager, const Font& currentFont, int screenW
         size_t dot = name.find_last_of('.');
         if (dot != std::string::npos) name = name.substr(0, dot);
 
-        DrawTextEx(currentFont, name.c_str(), {menuX + 15, itemY + 7}, 19, 1, textColor);
+        DrawTextEx(currentFont, name.c_str(), {menuX + 15, itemY + 6}, 22, 1, textColor);
 
         if (isCurrent)
-            DrawTextEx(currentFont, "\u2713", {menuX + menuWidth - 30, itemY + 7}, 19, 1, Color{150, 200, 150, 255});
+            DrawTextEx(currentFont, "\u2713", {menuX + menuWidth - 32, itemY + 6}, 22, 1, Color{150, 200, 150, 255});
     }
 }

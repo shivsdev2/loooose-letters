@@ -407,10 +407,10 @@ TEST_CASE(layoutMin)
     int rows = 0;
     int cols = 0;
 
-    // no font: 10px cells, 22.1px tall => 30 cols, 10 rows
+    // no font: 10px cells, 24.7px tall => 30 cols, 9 rows
     shellLayout(term, Rectangle{ 0.0f, 0.0f, 316.0f, 240.0f }, rows, cols);
     CHECK_EQ(cols, 30);
-    CHECK_EQ(rows, 10);
+    CHECK_EQ(rows, 9);
 
     shellLayout(term, Rectangle{ 0.0f, 0.0f, 1.0f, 1.0f }, rows, cols);
     CHECK_EQ(cols, 20);

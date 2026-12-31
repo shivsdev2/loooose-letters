@@ -239,19 +239,19 @@ void drawSearch(const Search& search, const Font& font, int width)
     const char* text = search.query.empty() ? "search..." : search.query.c_str();
     Color color = search.query.empty() ? Color{100, 105, 115, 255}
                                        : Color{220, 222, 230, 255};
-    DrawTextEx(font, text, {x + 10, y + 9}, 20, 1, color);
+    DrawTextEx(font, text, {x + 12, y + 8}, 24, 1, color);
 
     if ((int)(GetTime() * Constants::CURSOR_BLINK_RATE) % 2 == 0)
     {
         std::string before = search.query.substr(0, search.cursor);
-        float cursorX = x + 10 + MeasureTextEx(font, before.c_str(), 20, 1).x;
-        DrawLineEx({cursorX, y + 8}, {cursorX, y + 32}, 2, RAYWHITE);
+        float cursorX = x + 12 + MeasureTextEx(font, before.c_str(), 24, 1).x;
+        DrawLineEx({cursorX, y + 9}, {cursorX, y + 35}, 2, RAYWHITE);
     }
 
     int matches = (int)search.matches.size();
     const char* count = TextFormat("%d match%s", matches, matches == 1 ? "" : "es");
-    Vector2 size = MeasureTextEx(font, count, 16, 1);
-    DrawTextEx(font, count, {x + w - size.x - 10, y + 11}, 16, 1, Color{150, 200, 150, 255});
+    Vector2 size = MeasureTextEx(font, count, 18, 1);
+    DrawTextEx(font, count, {x + w - size.x - 12, y + 12}, 18, 1, Color{150, 200, 150, 255});
 }
 
 void drawEditor(const Editor& editor, const Search& search, const Font& font, int screenHeight,
@@ -374,13 +374,13 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
             int visibleCount = std::min(6, (int)completions.size());
             int first = std::clamp(selected - visibleCount + 1, 0,
                                    (int)completions.size() - visibleCount);
-            float rowHeight = std::max(24.0f, editor.fontSize * 0.9f);
+            float rowHeight = std::max(28.0f, editor.fontSize * 0.95f);
             float popupHeight = visibleCount * rowHeight + 8.0f;
-            float popupWidth = 180.0f;
+            float popupWidth = 200.0f;
             for (int i = first; i < first + visibleCount; i++)
                 popupWidth = std::max(popupWidth,
                     MeasureTextEx(font, completions[i].c_str(),
-                                  std::min(editor.fontSize * 0.65f, 24.0f), 1).x + 20.0f);
+                                  std::min(editor.fontSize * 0.7f, 26.0f), 1).x + 20.0f);
             popupWidth = std::min(popupWidth, (float)GetScreenWidth() - 24.0f);
             float popupX = std::clamp(cursorX, 12.0f,
                                       (float)GetScreenWidth() - popupWidth - 12.0f);
@@ -399,7 +399,7 @@ void drawEditor(const Editor& editor, const Search& search, const Font& font, in
                                  0.12f, 6, Color{28, 31, 38, 255});
             DrawRectangleRoundedLinesEx({popupX, popupY, popupWidth, popupHeight},
                                         0.12f, 6, 1, Color{74, 82, 98, 255});
-            float textSize = std::min(editor.fontSize * 0.65f, 24.0f);
+            float textSize = std::min(editor.fontSize * 0.7f, 26.0f);
             for (int row = 0; row < visibleCount; row++)
             {
                 int option = first + row;

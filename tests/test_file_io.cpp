@@ -2,6 +2,7 @@
 #include "file_io.hpp"
 
 #include <filesystem>
+#include <fstream>
 
 TEST_CASE(openOrCreateFileCreatesAndLoads)
 {
@@ -73,4 +74,25 @@ TEST_CASE(saveFileReportsMissingFolder)
     std::string error;
     CHECK(!saveFile(path.string(), "text", error));
     CHECK(!error.empty());
+}
+
+TEST_CASE(listFolderPutsFoldersFirst)
+{
+    std::filesystem::path root =
+        std::filesystem::temp_directory_path() / "looseletters-list-test";
+    std::error_code ignored;
+    std::filesystem::remove_all(root, ignored);
+    std::filesystem::create_directories(root / "folder");
+    std::ofstream(root / "zeta.txt") << "z";
+    std::ofstream(root / "alpha.cpp") << "a";
+
+    std::string error;
+    std::vector<FileEntry> entries = listFolder(root.string(), error);
+    REQUIRE(error.empty());
+    REQUIRE(entries.size() == 3);
+    CHECK(entries[0].directory);
+    CHECK_EQ(entries[0].name, std::string("folder"));
+    CHECK_EQ(entries[1].name, std::string("alpha.cpp"));
+    CHECK_EQ(entries[2].name, std::string("zeta.txt"));
+    std::filesystem::remove_all(root, ignored);
 }
