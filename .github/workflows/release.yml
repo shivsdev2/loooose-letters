@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgl1-mesa-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libxxf86vm-dev
+
+      - name: Build
+        run: |
+          cmake -S . -B build
+          cmake --build build -j4
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Pack
+        run: |
+          mkdir -p pack/LooseLetters-linux
+          cp build/LooseLetters pack/LooseLetters-linux/
+          cp -r build/fonts pack/LooseLetters-linux/
+          cd pack && zip -r ../LooseLetters-linux-x86_64.zip LooseLetters-linux
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: LooseLetters-linux-x86_64.zip
